@@ -1,0 +1,771 @@
+/* ==========================================================================
+   1. CSS Variables (Themed Colors & Layout Dimensions)
+   ========================================================================== */
+:root {
+  /* Layout Dimensions */
+  --topbar-height: 64px;
+  --sidebar-width: 220px;
+  /* Base Colors & Surfaces */
+  --brand-bg: #0b67a0;
+  --brand-contrast: #ffffff;
+  --surface: #ffffff;
+  --muted: #6b7280;
+  --muted-strong: #4b5563;
+  --grid-border: rgba(15, 23, 42, 0.08);
+  --shadow-sm: 0 4px 12px rgba(2, 6, 23, 0.06); /* Used for non-button elements */
+  /* Modal */
+  --modal-z: 20500;
+  --modal-top-offset: 14px;
+  --modal-top-offset-xs: 8px;
+  --modal-gap-bottom: 64px;
+  /* 3D Button Variables (Global) */
+  --btn-primary-start: #0e78b3;
+  --btn-primary-end: #09618f;
+  --btn-surface-start: #ffffff;
+  --btn-surface-end: #f6fbff; /* Base button background end color */
+  --btn-text-dark: #072033;
+  --btn-shadow: 0 10px 22px rgba(2, 6, 23, 0.12);
+  --btn-shadow-press: 0 4px 10px rgba(2, 6, 23, 0.16);
+  --btn-border: rgba(2, 6, 23, 0.06);
+}
+
+/* ==========================================================================
+   2. Reset & Base Body Styles
+   ========================================================================== */
+/* Reset */
+* {
+  box-sizing: border-box
+}
+
+html, body {
+  height: 100%
+}
+
+  body.app-body {
+    font-family: Inter, system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+    margin: 0;
+    background: #f8fafc;
+    color: #0f172a;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    min-height: 100vh;
+    line-height: 1.45;
+  }
+
+/* Minor helpers */
+.visually-hidden {
+  position: absolute !important;
+  height: 1px;
+  width: 1px;
+  overflow: hidden;
+  clip: rect(1px, 1px, 1px, 1px);
+  white-space: nowrap;
+  border: 0;
+  padding: 0;
+  margin: -1px
+}
+
+.text-muted {
+  color: #9aa4ad
+}
+
+/* ==========================================================================
+   3. Application Shell & Layout
+   ========================================================================== */
+.app-shell {
+  display: flex;
+  align-items: stretch;
+  min-height: 100vh;
+  margin-top: var(--topbar-height);
+}
+
+/* Sidebar */
+.app-sidebar {
+  position: fixed;
+  top: var(--topbar-height);
+  left: 0;
+  width: var(--sidebar-width);
+  bottom: 0;
+  z-index: 11000;
+  background: linear-gradient(180deg, #063047, #042834);
+  color: var(--brand-contrast);
+  padding: 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: auto;
+}
+
+.sidebar-brand {
+  color: var(--brand-contrast);
+  text-decoration: none;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px
+}
+
+  .sidebar-nav .nav-link {
+    color: #e6f2fb;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-weight: 600;
+  }
+
+    .sidebar-nav .nav-link:hover {
+      background: rgba(255, 255, 255, 0.04)
+    }
+
+    .sidebar-nav .nav-link.active {
+      background: rgba(255, 255, 255, 0.08);
+      box-shadow: var(--shadow-sm)
+    }
+
+/* Main content */
+.app-main {
+  margin-left: var(--sidebar-width);
+  width: calc(100% - var(--sidebar-width));
+  min-height: calc(100vh - var(--topbar-height));
+  padding: 20px;
+  background: transparent;
+}
+
+.content-container {
+  padding-top: 6px
+}
+
+/* ==========================================================================
+   4. Header & User Controls
+   ========================================================================== */
+.site-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--topbar-height);
+  z-index: 12000;
+  background: linear-gradient(180deg, var(--brand-bg), #095884);
+  display: flex;
+  align-items: center;
+  box-shadow: none;
+  color: var(--brand-contrast);
+}
+
+.header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 100%;
+  padding: 0.5rem 1rem;
+}
+
+.brand-title, .brand-sub {
+  color: var(--brand-contrast)
+}
+
+.brand-sub {
+  opacity: 0.92;
+  font-size: 0.9rem
+}
+
+/* Header controls */
+.header-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px
+}
+
+.user-pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 10px
+}
+
+.user-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  color: var(--brand-bg);
+  box-shadow: 0 6px 18px rgba(2, 6, 23, 0.06);
+  font-size: 1.05rem;
+}
+
+.user-meta {
+  display: flex;
+  flex-direction: column;
+  text-align: right
+}
+
+.user-name {
+  font-weight: 700;
+  color: #fff
+}
+
+.user-sub {
+  font-size: 0.83rem;
+  color: rgba(255, 255, 255, 0.9)
+}
+
+.signout-btn {
+  margin-left: 0.5rem
+}
+
+/* ==========================================================================
+   5. General Components (Tables, Modals, Loading)
+   ========================================================================== */
+/* Table basics */
+.table-grid-lines {
+  background: #fff;
+  border: 1px solid var(--grid-border);
+  border-radius: 8px;
+  overflow: hidden
+}
+
+  .table-grid-lines thead th {
+    background: #fbfdff;
+    font-weight: 700;
+    border-bottom: 1px solid var(--grid-border)
+  }
+
+  .table-grid-lines td, .table-grid-lines th {
+    vertical-align: middle;
+    padding: 10px 12px
+  }
+
+/* Modal stacking and offsets */
+.modal {
+  z-index: var(--modal-z) !important
+}
+
+.modal-dialog {
+  margin: 0 auto;
+  transform: none
+}
+
+@media (min-width: 576px) {
+  .modal.show .modal-dialog {
+    margin-top: calc(var(--topbar-height) + var(--modal-top-offset))
+  }
+}
+
+@media (max-width: 575.98px) {
+  .modal.show .modal-dialog {
+    margin-top: calc(var(--topbar-height) + var(--modal-top-offset-xs))
+  }
+}
+
+.modal-content {
+  max-height: calc(100vh - (var(--topbar-height) + var(--modal-gap-bottom)));
+  overflow: auto
+}
+
+.modal-backdrop {
+  z-index: calc(var(--modal-z) - 100) !important
+}
+
+/* Toast container */
+.toast-container {
+  z-index: 25000;
+  position: fixed;
+  top: 12px;
+  right: 12px
+}
+
+/* Loading overlay */
+.loading-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.85);
+  z-index: 20000;
+  pointer-events: auto
+}
+
+  .loading-overlay.hidden {
+    display: none
+  }
+
+.loading-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 22px;
+  background: var(--surface);
+  border-radius: 12px;
+  box-shadow: 0 12px 36px rgba(2, 6, 23, 0.08);
+  min-width: 220px;
+  max-width: 90vw;
+  text-align: center
+}
+
+.loading-text {
+  margin-top: 6px;
+  color: #0f172a;
+  font-weight: 700
+}
+
+/* ==========================================================================
+   6. Button System (3D Elevated Style)
+   ========================================================================== */
+/* Base 3D button shell (applies globally to all .btn) */
+.btn {
+  --btn-fill-start: var(--btn-surface-start);
+  --btn-fill-end: var(--btn-surface-end);
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0.44rem 0.9rem;
+  font-weight: 700;
+  font-size: 0.95rem;
+  border-radius: 10px;
+  border: 1px solid var(--btn-border);
+  cursor: pointer;
+  transition: transform 160ms cubic-bezier(.2, .9, .2, 1), box-shadow 160ms cubic-bezier(.2, .9, .2, 1), background 160ms ease, filter 160ms ease;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  will-change: transform, box-shadow;
+  box-shadow: var(--btn-shadow);
+  background: linear-gradient(180deg, var(--btn-fill-start), var(--btn-fill-end));
+  color: var(--btn-text-dark);
+}
+
+  /* Decorative inner bevel for sheen */
+  .btn::after {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    mix-blend-mode: overlay;
+    opacity: 0.95;
+  }
+
+  /* Subtle glyph contrast for icons inside buttons */
+  .btn i,
+  .btn .bi {
+    filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.06));
+    font-size: 1rem;
+  }
+
+/* Primary variant (3D) */
+.btn-primary {
+  --btn-fill-start: var(--btn-primary-start);
+  --btn-fill-end: var(--btn-primary-end);
+  color: #ffffff;
+  border-color: rgba(0, 0, 0, 0.06);
+  background: linear-gradient(180deg, var(--btn-primary-start), var(--btn-primary-end));
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.12);
+  box-shadow: 0 12px 36px rgba(9, 49, 70, 0.18);
+}
+
+/* Outline variant (3D feel but transparent) */
+.btn-outline-secondary {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(250, 250, 250, 0.96));
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  color: #0f172a;
+  box-shadow: 0 8px 20px rgba(2, 6, 23, 0.06);
+}
+
+  .btn-outline-secondary:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 14px 32px rgba(2, 6, 23, 0.10);
+  }
+
+/* Small buttons tuned for the 3D style */
+.btn-sm {
+  padding: 0.28rem 0.56rem;
+  font-size: 0.86rem;
+  border-radius: 8px;
+}
+
+/* Icon-only buttons */
+.btn-icon {
+  padding: 0.42rem;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Hover, Focus, Active, Disabled states (Global) */
+.btn:hover {
+  transform: translateY(-4px) scale(1.01);
+  box-shadow: 0 18px 42px rgba(2, 6, 23, 0.14);
+}
+
+.btn:focus {
+  outline: none;
+  box-shadow: 0 22px 48px rgba(2, 6, 23, 0.12), 0 0 0 4px rgba(11, 103, 160, 0.12);
+}
+
+.btn:active,
+.btn.anim-press {
+  transform: translateY(0) scale(0.995);
+  box-shadow: var(--btn-shadow-press);
+  filter: brightness(.98);
+}
+
+.btn[disabled], .btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+
+/* ==========================================================================
+   7. Filter Bar & Scoped Button Overrides
+   ========================================================================== */
+.sticky-filter {
+  background: transparent;
+  padding: 8px 0;
+  position: sticky;
+  top: 8px;
+  z-index: 9500;
+}
+
+.filter-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 0 -6px;
+}
+
+.filter-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  margin: 0 6px;
+  border-radius: 10px;
+  background: transparent;
+}
+
+  .filter-group .filter-group-label {
+    font-weight: 700;
+    color: var(--muted-strong);
+    font-size: 0.92rem;
+    white-space: nowrap;
+  }
+
+  .filter-group .form-control, .filter-group .form-select, .filter-group input[type="date"] {
+    height: 38px;
+    padding: 6px 10px;
+    font-size: 0.95rem;
+    border-radius: 8px;
+    border: 1px solid rgba(15, 23, 42, 0.06);
+    min-width: 120px;
+    background: #fff;
+    color: #071428;
+  }
+
+  .filter-group.w-200 .form-control, .filter-group.w-200 .form-select {
+    min-width: 200px;
+    max-width: 220px;
+  }
+
+/* Actions group on the right */
+.filter-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  padding: 6px;
+  margin-right: 6px;
+}
+
+  /* Filter area button overrides (lighter 3D lift) */
+  .filter-actions .btn,
+  .filter-group .btn {
+    --btn-fill-start: #ffffff;
+    --btn-fill-end: #f6fbff;
+    --btn-shadow: 0 8px 20px rgba(2, 6, 23, 0.06);
+    --btn-shadow-press: 0 4px 8px rgba(2, 6, 23, 0.12);
+    border: 1px solid rgba(15, 23, 42, 0.06);
+    background: linear-gradient(180deg, var(--btn-fill-start), var(--btn-fill-end));
+    color: var(--btn-text-dark);
+    box-shadow: var(--btn-shadow);
+    /* Revert to filter-specific padding/size */
+    padding: 0.36rem 0.75rem;
+    font-weight: 600;
+    font-size: 0.92rem;
+    border-radius: 6px;
+  }
+
+    .filter-actions .btn:hover, .filter-group .btn:hover {
+      transform: translateY(-1px); /* Lighter lift on hover */
+      background: #e9ecef; /* Non-gradient background for simpler hover */
+    }
+
+  /* Scoped primary inside filter area */
+  .filter-actions .btn-primary {
+    background: linear-gradient(180deg, #0e88c8, #0a6aa1);
+    box-shadow: 0 14px 36px rgba(9, 97, 143, 0.14);
+    color: #fff;
+  }
+
+  /* Scoped outline-secondary inside filter area */
+  .filter-actions .btn-outline-secondary {
+    background: transparent;
+    color: #495057;
+    border: 1px solid rgba(73, 80, 87, 0.12);
+    box-shadow: none; /* Reset 3D shadow */
+  }
+
+    .filter-actions .btn-outline-secondary:hover {
+      background: rgba(73, 80, 87, 0.04);
+      transform: none; /* Reset lift */
+    }
+
+  /* Scoped small buttons inside filter area */
+  .filter-actions .btn-sm, .filter-group .btn-sm {
+    padding: 0.28rem 0.5rem;
+    font-size: 0.85rem;
+    border-radius: 6px;
+  }
+
+  .filter-actions .search-input {
+    min-width: 220px;
+    max-width: 420px;
+    flex: 0 1 320px;
+  }
+
+/* Table filter 3D button group (New element) */
+.table-filter-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  margin: 0 6px;
+  border-radius: 10px;
+  background: transparent;
+}
+
+.table-filter-btn {
+  --tbtn-fill-start: var(--btn-surface-start);
+  --tbtn-fill-end: var(--btn-surface-end);
+  --tbtn-shadow: 0 8px 20px rgba(2, 6, 23, 0.06);
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  background: linear-gradient(180deg, var(--tbtn-fill-start), var(--tbtn-fill-end));
+  box-shadow: var(--tbtn-shadow);
+  color: var(--btn-text-dark);
+  padding: 0.36rem 0.72rem;
+  font-weight: 700;
+  font-size: 0.9rem;
+  border-radius: 10px;
+  transition: transform 160ms cubic-bezier(.2, .9, .2, 1), box-shadow 160ms, filter 120ms;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  user-select: none;
+  position: relative;
+}
+
+  /* table-filter states */
+  .table-filter-btn:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 14px 32px rgba(2, 6, 23, 0.10);
+  }
+
+  .table-filter-btn:active, .table-filter-btn.anim-press {
+    transform: translateY(0) scale(0.995);
+    box-shadow: 0 4px 10px rgba(2, 6, 23, 0.12);
+    filter: brightness(.99);
+  }
+
+  .table-filter-btn.active {
+    background: linear-gradient(180deg, var(--btn-primary-start), var(--btn-primary-end));
+    color: #fff;
+    box-shadow: 0 14px 36px rgba(9, 97, 143, 0.14);
+    border-color: rgba(0, 0, 0, 0.06);
+  }
+
+  .table-filter-btn.small {
+    padding: 0.28rem 0.5rem;
+    font-size: 0.85rem;
+    border-radius: 8px;
+  }
+
+  .table-filter-btn:focus {
+    outline: none;
+    box-shadow: 0 22px 48px rgba(2, 6, 23, 0.12), 0 0 0 4px rgba(11, 103, 160, 0.12);
+  }
+
+/* ensure spacing when table-filter-group present */
+.filter-row .filter-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ==========================================================================
+   8. Filter Responsiveness & Accessibility
+   ========================================================================== */
+@media (max-width: 880px) {
+  .filter-row {
+    gap: 8px;
+  }
+
+  .filter-group {
+    padding: 6px 4px;
+  }
+
+  .filter-actions {
+    width: 100%;
+    justify-content: flex-end;
+    margin-left: 0;
+  }
+
+    .filter-actions .search-input {
+      flex: 1 1 auto;
+      min-width: 160px;
+      max-width: 100%;
+    }
+
+  .filter-row > * {
+    flex: 1 1 auto;
+    min-width: 160px;
+  }
+}
+
+@media (max-width: 520px) {
+  .filter-group {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+    .filter-group .filter-group-label {
+      white-space: normal;
+      font-size: 0.88rem;
+    }
+
+  .filter-actions {
+    justify-content: stretch;
+    gap: 6px;
+  }
+
+    .filter-actions .btn {
+      width: 100%;
+      justify-content: center;
+    }
+}
+
+/* Accessibility: Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  .btn, .table-filter-btn {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+/* Accessibility: High Contrast */
+@media (prefers-contrast: more) {
+  .btn {
+    box-shadow: 0 10px 22px rgba(2, 6, 23, 0.22);
+    border-color: rgba(2, 6, 23, 0.12);
+  }
+
+  .btn-primary {
+    box-shadow: 0 16px 44px rgba(9, 97, 143, 0.22);
+  }
+}
+
+/* 3D segmented control buttons */
+.segmented-control-3d {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.seg-btn-3d {
+  --seg-fill-start: #ffffff;
+  --seg-fill-end: #f6fbff;
+  --seg-shadow: 0 8px 20px rgba(2,6,23,0.06);
+  --seg-shadow-press: 0 4px 10px rgba(2,6,23,0.12);
+  --seg-border: rgba(15,23,42,0.08);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0.5rem 0.9rem;
+  font-weight: 600;
+  font-size: 0.92rem;
+  border-radius: 10px;
+  border: 1px solid var(--seg-border);
+  background: linear-gradient(180deg, var(--seg-fill-start), var(--seg-fill-end));
+  box-shadow: var(--seg-shadow);
+  color: #072033;
+  cursor: pointer;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+  position: relative;
+  user-select: none;
+}
+
+  .seg-btn-3d:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 14px 32px rgba(2,6,23,0.10);
+  }
+
+  .seg-btn-3d:active,
+  .seg-btn-3d.anim-press {
+    transform: translateY(0) scale(0.995);
+    box-shadow: var(--seg-shadow-press);
+    filter: brightness(.98);
+  }
+
+  .seg-btn-3d.active {
+    background: linear-gradient(180deg, #0e78b3, #09618f);
+    color: #fff;
+    box-shadow: 0 14px 36px rgba(9,97,143,0.14);
+    border-color: rgba(0,0,0,0.06);
+  }
+
+  .seg-btn-3d:focus {
+    outline: none;
+    box-shadow: 0 0 0 4px rgba(11,103,160,0.12);
+  }
+
+/* Badge count inside segmented buttons */
+.badge-count {
+  background: #0b67a0;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 12px;
+  margin-left: 6px;
+  line-height: 1;
+}

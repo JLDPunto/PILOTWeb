@@ -1,0 +1,463 @@
+﻿@using System.Text.Json
+@model PILOTWeb.ViewModels.DataManagerViewModel
+@{
+   Layout = "_Layout";
+   ViewBag.Title = "Data Manager";
+   var jsonOptions = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+}
+
+<!-- Preload data into client cache -->
+<script>
+   window.allData = {
+     RTXBehavior: @Html.Raw(JsonSerializer.Serialize(Model.RTXBehaviors, jsonOptions)),
+     FunctionSkills: @Html.Raw(JsonSerializer.Serialize(Model.FunctionSkills, jsonOptions)),
+     RatingLevels: @Html.Raw(JsonSerializer.Serialize(Model.RatingLevels, jsonOptions))
+   };
+</script>
+
+<!-- Loading overlay (uses .loading-overlay from site.css) -->
+<div id="loadingOverlay" class="loading-overlay" style="display:none;">
+   <div class="loading-inner">
+      <div class="spinner-border text-primary" role="status" aria-hidden="true"></div>
+      <div class="loading-text">Loading data... please wait</div>
+   </div>
+</div>
+
+<div class="row g-3">
+   <div class="col-12">
+      <div class="sticky-filter">
+         <div class="filter-row align-items-center">
+
+            <span class="filter-group-label me-2">Table</span>
+
+            <!-- Segmented control (styled in site.css) -->
+            <div class="segmented-control-3d" id="tableSelector" role="tablist" aria-label="Table selector">
+               <button class="seg-btn-3d" data-table="RTXBehavior" data-index="0" aria-pressed="false" tabindex="0">
+                  <i class="bi bi-braces-asterisk me-1"></i><span>RTXBehavior</span>
+                  <span class="badge-count" data-count-for="RTXBehavior">0</span>
+               </button>
+               <button class="seg-btn-3d" data-table="FunctionSkills" data-index="1" aria-pressed="false" tabindex="-1">
+                  <i class="bi bi-cpu me-1"></i><span>FunctionSkills</span>
+                  <span class="badge-count" data-count-for="FunctionSkills">0</span>
+               </button>
+               <button class="seg-btn-3d" data-table="RatingLevels" data-index="2" aria-pressed="false" tabindex="-1">
+                  <i class="bi bi-bar-chart-steps me-1"></i><span>RatingLevels</span>
+                  <span class="badge-count" data-count-for="RatingLevels">0</span>
+               </button>
+            </div>
+
+            <span class="filter-group-label ms-3">Filters:</span>
+
+            <select id="filterBusinessUnit" class="form-select" style="min-width:180px">
+               <option value="">Business Unit</option>
+            </select>
+
+            <select id="filterFunction" class="form-select" style="min-width:180px">
+               <option value="">Function</option>
+            </select>
+
+            <select id="filterExtra" class="form-select" style="min-width:220px">
+               <option value="">Filter...</option>
+            </select>
+
+            <span class="filter-group-label ms-3">Search:</span>
+            <input id="searchBox" type="text" class="form-control" placeholder="Live search..." style="min-width:240px" />
+
+            <button id="btnAddNew" class="btn btn-primary ms-auto" disabled>
+               <i class="bi bi-plus-circle me-1"></i>Add
+            </button>
+         </div>
+      </div>
+   </div>
+
+   <div class="col-12">
+      <div class="table-sticky-wrapper">
+         <h5 id="gridTitle" class="mt-2 mb-2">No table selected</h5>
+
+         <div id="gridWrapper">
+            <table class="table table-grid-lines" id="dataGrid" aria-live="polite">
+               <thead></thead>
+               <tbody>
+                  <tr id="noSelectionRow"><td colspan="8" class="text-center text-muted">No table selected. Choose a table above to view data.</td></tr>
+               </tbody>
+            </table>
+
+            <div id="gridSkeleton" class="grid-skeleton visually-hidden" aria-hidden="true">
+               <div class="skeleton-row"></div>
+               <div class="skeleton-row"></div>
+               <div class="skeleton-row"></div>
+            </div>
+         </div>
+      </div>
+   </div>
+</div>
+
+<!-- Edit modal -->
+<div class="modal fade" id="editModal" tabindex="-1" aria-hidden="true">
+   <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+         <form id="editForm">
+            <div class="modal-header">
+               <h5 class="modal-title" id="modalTitle">Edit</h5>
+               <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+               <input type="hidden" id="tableName" name="table" />
+               <input type="hidden" id="Id" name="Id" value="0" />
+               <input type="hidden" id="ChangedBy" name="ChangedBy" value="jose" />
+               <div id="modalFields"></div>
+            </div>
+            <div class="modal-footer">
+               <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+               <button type="submit" class="btn btn-primary">Save</button>
+            </div>
+         </form>
+      </div>
+   </div>
+</div>
+
+@section Scripts {
+   <script>
+      (function(){
+        const STORAGE_KEY = 'pilot:lastSelectedTable';
+        const apiBase = '/Home';
+        let currentTable = '';
+        let currentData = [];
+        let lookups = { businessUnits: [], functions: [], extras: [] };
+
+        // Loading/skeleton helpers
+        function showLoadingOverlay(text){
+          const $o = $('#loadingOverlay');
+          if (!$o.length) return;
+          if (text) $o.find('.loading-text').text(text);
+          $o.show(); document.body.style.overflow='hidden';
+        }
+        function hideLoadingOverlay(){ $('#loadingOverlay').hide(); document.body.style.overflow=''; }
+
+        function showGridSkeleton(){
+          $('#dataGrid').addClass('visually-hidden');
+          $('#gridSkeleton').removeClass('visually-hidden').attr('aria-hidden','false');
+        }
+        function hideGridSkeleton(){
+          $('#gridSkeleton').addClass('visually-hidden').attr('aria-hidden','true');
+          $('#dataGrid').removeClass('visually-hidden');
+        }
+
+        // init segmented control: badges, click and keyboard
+        function initTableSelector(){
+          const counts = {
+            RTXBehavior: (window.allData?.RTXBehavior || []).length,
+            FunctionSkills: (window.allData?.FunctionSkills || []).length,
+            RatingLevels: (window.allData?.RatingLevels || []).length
+          };
+          $('[data-count-for="RTXBehavior"]').text(counts.RTXBehavior || 0);
+          $('[data-count-for="FunctionSkills"]').text(counts.FunctionSkills || 0);
+          $('[data-count-for="RatingLevels"]').text(counts.RatingLevels || 0);
+
+          const $buttons = $('#tableSelector .seg-btn-3d');
+
+          $buttons.on('click', function(){
+            activateButton(this, { focus: true });
+          });
+
+          // keyboard support
+          let idx = 0;
+          $buttons.each((i, el) => { if ($(el).attr('tabindex') === '0') idx = i; });
+
+          $('#tableSelector').on('keydown', function(e){
+            const key = e.key;
+            const len = $buttons.length;
+            if (key === 'ArrowRight') { idx = (idx + 1) % len; $buttons.eq(idx).focus(); e.preventDefault(); }
+            else if (key === 'ArrowLeft') { idx = (idx - 1 + len) % len; $buttons.eq(idx).focus(); e.preventDefault(); }
+            else if (key === 'Home') { idx = 0; $buttons.eq(idx).focus(); e.preventDefault(); }
+            else if (key === 'End') { idx = len - 1; $buttons.eq(idx).focus(); e.preventDefault(); }
+            else if (key === 'Enter' || key === ' ') { activateButton(document.activeElement, { focus:true }); e.preventDefault(); }
+            setTimeout(()=>{ $buttons.each((i, el)=>{ if (document.activeElement === el) idx = i; }); }, 0);
+          });
+
+          // restore last selected table from localStorage (if available)
+          const last = tryGetStorage();
+          if (last) {
+            const btn = $buttons.filter(function(){ return $(this).data('table') === last; }).get(0);
+            if (btn) setTimeout(() => activateButton(btn, { focus: false }), 120);
+          }
+        }
+
+        function trySetStorage(table) {
+          try { localStorage.setItem(STORAGE_KEY, table || ''); }
+          catch {}
+        }
+        function tryGetStorage() {
+          try { return localStorage.getItem(STORAGE_KEY) || null; }
+          catch { return null; }
+        }
+
+        function activateButton(btn, opts = {}){
+          opts = Object.assign({ focus:false }, opts);
+          $('#tableSelector .seg-btn-3d').removeClass('active').attr('aria-pressed','false').attr('tabindex','-1');
+          $(btn).addClass('active').attr('aria-pressed','true').attr('tabindex','0');
+          if (opts.focus) $(btn).focus();
+
+          const table = $(btn).data('table') || '';
+          currentTable = table;
+          $('#gridTitle').text(currentTable || 'No table selected');
+          $('#tableName').val(currentTable);
+          $('#btnAddNew').prop('disabled', !currentTable);
+
+          // persist selection
+          trySetStorage(currentTable);
+
+          buildLookupsFromAllData();
+          showGridSkeleton();
+          setTimeout(()=>{ loadGridFromCache(); hideGridSkeleton(); }, 180);
+        }
+
+        // build lookup options from window.allData
+        function buildLookupsFromAllData(){
+          const src = window.allData || {};
+          const buSet = new Set();
+          const fnSet = new Set();
+          const exSet = new Set();
+
+          [...(src.RTXBehavior||[]), ...(src.FunctionSkills||[])].forEach(x=>{
+            if (x?.businessUnit) buSet.add(x.businessUnit);
+            if (x?.function) fnSet.add(x.function);
+          });
+
+          if (currentTable === 'RTXBehavior') (src.RTXBehavior||[]).forEach(x=>{ if (x?.rtxValues) exSet.add(x.rtxValues); });
+          else if (currentTable === 'FunctionSkills') (src.FunctionSkills||[]).forEach(x=>{ if (x?.coreSkill) exSet.add(x.coreSkill); });
+          else if (currentTable === 'RatingLevels') (src.RatingLevels||[]).forEach(x=>{ if (x?.levelName) exSet.add(x.levelName); });
+
+          lookups.businessUnits = [...buSet].sort();
+          lookups.functions = [...fnSet].sort();
+          lookups.extras = [...exSet].sort();
+
+          fillLookup('#filterBusinessUnit', lookups.businessUnits, 'Business Unit');
+          fillLookup('#filterFunction', lookups.functions, 'Function');
+          if (currentTable === 'RTXBehavior') fillLookup('#filterExtra', lookups.extras, 'RTX Values');
+          else if (currentTable === 'FunctionSkills') fillLookup('#filterExtra', lookups.extras, 'Core Skill');
+          else if (currentTable === 'RatingLevels') fillLookup('#filterExtra', lookups.extras, 'Level Name');
+          else fillLookup('#filterExtra', [], 'Filter...');
+        }
+
+        function fillLookup(sel, options, placeholder){
+          const $sel = $(sel);
+          $sel.empty().append(`<option value="">${escapeHtml(placeholder)}</option>`);
+          (options||[]).forEach(o => $sel.append(`<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`));
+        }
+
+        function loadGridFromCache(){
+          if (!currentTable){
+            $('#dataGrid thead').empty();
+            $('#dataGrid tbody').html('<tr id="noSelectionRow"><td colspan="8" class="text-center text-muted">No table selected. Choose a table above to view data.</td></tr>');
+            return;
+          }
+
+          if (currentTable === 'RTXBehavior') currentData = (window.allData.RTXBehavior||[]).slice();
+          else if (currentTable === 'FunctionSkills') currentData = (window.allData.FunctionSkills||[]).slice();
+          else currentData = (window.allData.RatingLevels||[]).slice();
+
+          renderGrid(applyFilters(currentData));
+        }
+
+        function applyFilters(data){
+          const bu = $('#filterBusinessUnit').val();
+          const fn = $('#filterFunction').val();
+          const extra = $('#filterExtra').val();
+          const search = ($('#searchBox').val()||'').toLowerCase();
+
+          return (data||[]).filter(r=>{
+            const matchesBu = !bu || (r.businessUnit === bu);
+            const matchesFn = !fn || (r.function === fn);
+            let matchesExtra = true;
+            if (currentTable === 'RTXBehavior') matchesExtra = !extra || (r.rtxValues === extra);
+            else if (currentTable === 'FunctionSkills') matchesExtra = !extra || (r.coreSkill === extra);
+            else if (currentTable === 'RatingLevels') matchesExtra = !extra || (r.levelName === extra);
+
+            const matchesSearch = !search || Object.values(r).some(v => (v !== null && v !== undefined) && String(v).toLowerCase().includes(search));
+            return matchesBu && matchesFn && matchesExtra && matchesSearch;
+          });
+        }
+
+        $('#filterBusinessUnit, #filterFunction, #filterExtra').on('change', ()=>renderGrid(applyFilters(currentData)));
+        $('#searchBox').on('input', ()=>renderGrid(applyFilters(currentData)));
+
+        function renderGrid(data){
+          const thead = $('#dataGrid thead'); const tbody = $('#dataGrid tbody');
+          thead.empty(); tbody.empty();
+
+          if (!currentTable){
+            tbody.html('<tr id="noSelectionRow"><td colspan="8" class="text-center text-muted">No table selected. Choose a table above to view data.</td></tr>');
+            return;
+          }
+
+          if (currentTable === 'RTXBehavior'){
+            thead.append('<tr><th>Id</th><th>BusinessUnit</th><th>Function</th><th>RtxValues</th><th>RtxBehavior</th><th>SubBehavior</th><th>IsActive</th><th>Actions</th></tr>');
+            data.forEach(r=> tbody.append(buildRowHtml(r)));
+          } else if (currentTable === 'FunctionSkills'){
+            thead.append('<tr><th>Id</th><th>BusinessUnit</th><th>Function</th><th>CoreSkill</th><th>TechnicalSkills</th><th>IsActive</th><th>Actions</th></tr>');
+            data.forEach(r=> tbody.append(buildRowHtml(r)));
+          } else {
+            thead.append('<tr><th>Id</th><th>SortOrder</th><th>LevelName</th><th>LevelShortCode</th><th>ScoreWeight</th><th>IsActive</th><th>Actions</th></tr>');
+            data.forEach(r=> tbody.append(buildRowHtml(r)));
+          }
+        }
+
+        function buildRowHtml(r){
+          const disabledClass = r.isActive ? '' : 'table-disabled';
+          if (currentTable === 'RTXBehavior'){
+            return `<tr class="${disabledClass}" data-id="${r.id}">
+              <td>${r.id}</td>
+              <td>${escapeHtml(r.businessUnit)}</td>
+              <td>${escapeHtml(r.function)}</td>
+              <td>${escapeHtml(r.rtxValues)}</td>
+              <td>${escapeHtml(r.rtxBehavior)}</td>
+              <td>${escapeHtml(r.subBehavior)}</td>
+              <td>${r.isActive ? 'Active' : 'Disabled'}</td>
+              <td>
+                <button class="btn btn-sm btn-primary me-1" onclick="editRow(${r.id})"><i class="bi bi-pencil-square"></i></button>
+                <button class="btn btn-sm btn-warning" onclick="toggleRow(${r.id}, ${r.isActive})">${r.isActive ? '<i class="bi bi-slash-circle"></i>' : '<i class="bi bi-check-circle"></i>'}</button>
+              </td>
+            </tr>`;
+          } else if (currentTable === 'FunctionSkills'){
+            return `<tr class="${disabledClass}" data-id="${r.id}">
+              <td>${r.id}</td>
+              <td>${escapeHtml(r.businessUnit)}</td>
+              <td>${escapeHtml(r.function)}</td>
+              <td>${escapeHtml(r.coreSkill)}</td>
+              <td>${escapeHtml(r.technicalSkills)}</td>
+              <td>${r.isActive ? 'Active' : 'Disabled'}</td>
+              <td>
+                <button class="btn btn-sm btn-primary me-1" onclick="editRow(${r.id})"><i class="bi bi-pencil-square"></i></button>
+                <button class="btn btn-sm btn-warning" onclick="toggleRow(${r.id}, ${r.isActive})">${r.isActive ? '<i class="bi bi-slash-circle"></i>' : '<i class="bi bi-check-circle"></i>'}</button>
+              </td>
+            </tr>`;
+          } else {
+            return `<tr class="${disabledClass}" data-id="${r.id}">
+              <td>${r.id}</td>
+              <td>${r.sortOrder ?? ''}</td>
+              <td>${escapeHtml(r.levelName)}</td>
+              <td>${escapeHtml(r.levelShortCode)}</td>
+              <td>${r.scoreWeight ?? ''}</td>
+              <td>${r.isActive ? 'Active' : 'Disabled'}</td>
+              <td>
+                <button class="btn btn-sm btn-primary me-1" onclick="editRow(${r.id})"><i class="bi bi-pencil-square"></i></button>
+                <button class="btn btn-sm btn-warning" onclick="toggleRow(${r.id}, ${r.isActive})">${r.isActive ? '<i class="bi bi-slash-circle"></i>' : '<i class="bi bi-check-circle"></i>'}</button>
+              </td>
+            </tr>`;
+          }
+        }
+
+        function escapeHtml(text){
+          if (text === null || text === undefined) return '';
+          return String(text).replace(/[&<>"'`=\/]/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','/':'&#x2F;','`':'&#x60;','=':'&#x3D;'})[s]);
+        }
+
+        // Add / Edit / Toggle handlers (reuse existing endpoints)
+        function openModalForNew(){
+          if (!currentTable) return;
+          $('#Id').val(0); $('#tableName').val(currentTable); $('#modalTitle').text('Add New ' + currentTable);
+          buildModalFields({});
+          var m = new bootstrap.Modal(document.getElementById('editModal')); m.show();
+        }
+        $('#btnAddNew').on('click', openModalForNew);
+
+        function editRow(id){
+          if (!currentTable) return;
+          const src = (currentTable === 'RTXBehavior') ? window.allData.RTXBehavior
+                     : (currentTable === 'FunctionSkills') ? window.allData.FunctionSkills
+                     : window.allData.RatingLevels;
+          const found = (src||[]).find(x => x.id === id);
+          if (found){ $('#modalTitle').text('Edit ' + currentTable); $('#Id').val(found.id||0); buildModalFields(found); var m = new bootstrap.Modal(document.getElementById('editModal')); m.show(); }
+          else { $.get(apiBase + '/Get', { table: currentTable, id }, function(data){ $('#modalTitle').text('Edit ' + currentTable); $('#Id').val(data.id||0); buildModalFields(data); var m = new bootstrap.Modal(document.getElementById('editModal')); m.show(); }); }
+        }
+
+        function buildModalFields(data){
+          const c = $('#modalFields'); c.empty();
+          if (currentTable === 'RTXBehavior'){
+            c.append(selectGroup('BusinessUnit','Business Unit', lookups.businessUnits, data.businessUnit || ''));
+            c.append(selectGroup('Function','Function', lookups.functions, data.function || ''));
+            c.append(textAreaGroup('RtxValues','Rtx Values', data.rtxValues || ''));
+            c.append(textAreaGroup('RtxBehavior','Rtx Behavior', data.rtxBehavior || ''));
+            c.append(formGroup('SortOrder','Sort Order', data.sortOrder || '', 'number'));
+            c.append(textAreaGroup('SubBehavior','Sub Behavior', data.subBehavior || ''));
+          } else if (currentTable === 'FunctionSkills'){
+            c.append(selectGroup('BusinessUnit','Business Unit', lookups.businessUnits, data.businessUnit || ''));
+            c.append(selectGroup('Function','Function', lookups.functions, data.function || ''));
+            c.append(formGroup('SortOrder','Sort Order', data.sortOrder || '', 'number'));
+            c.append(textAreaGroup('CoreSkill','Core Skill', data.coreSkill || ''));
+            c.append(textAreaGroup('TechnicalSkills','Technical Skills', data.technicalSkills || ''));
+          } else {
+            c.append(formGroup('SortOrder','Sort Order', data.sortOrder || '', 'number'));
+            c.append(formGroup('LevelName','Level Name', data.levelName || ''));
+            c.append(formGroup('LevelShortCode','Short Code', data.levelShortCode || ''));
+            c.append(formGroup('ScoreWeight','Score Weight', data.scoreWeight ?? '', 'number', 'step="0.01"'));
+          }
+        }
+
+        function formGroup(id,label,value,type='text',extra=''){
+          return `<div class="mb-3"><label class="form-label">${label}</label><input class="form-control" id="${id}" name="${id}" type="${type}" value="${value ?? ''}" ${extra} /></div>`;
+        }
+        function textAreaGroup(id,label,value){
+          return `<div class="mb-3"><label class="form-label">${label}</label><textarea class="form-control" id="${id}" name="${id}" rows="3">${value ?? ''}</textarea></div>`;
+        }
+        function selectGroup(id,label,options,selectedValue){
+          let opts = '<option value=\"\">-- select --</option>';
+          if (options && options.length) opts += options.map(o => `<option value=\"${escapeHtml(o)}\" ${o === selectedValue ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('');
+          return `<div class="mb-3"><label class="form-label">${label}</label><select class="form-select" id="${id}" name="${id}">${opts}</select></div>`;
+        }
+
+        $('#editForm').on('submit', function(e){
+          e.preventDefault();
+          showLoadingOverlay('Saving...');
+          const form = $(this); const data = form.serializeArray(); const table = currentTable;
+          data.push({ name:'table', value: table });
+          if (!data.find(x=>x.name==='ChangedBy')) data.push({ name:'ChangedBy', value:'jose' });
+
+          $.ajax({ url: apiBase + '/Save', method:'POST', data, success: function(resp){
+            if (resp.success){
+              var m = bootstrap.Modal.getInstance(document.getElementById('editModal')); m.hide();
+              upsertRowInAllData(resp.data, !!resp.created);
+              loadGridFromCache();
+              showToast(resp.created ? 'Row added successfully' : 'Row updated successfully', 'success');
+            } else showToast('Save failed', 'danger');
+          }, error:function(){ showToast('Save error','danger'); }, complete:function(){ hideLoadingOverlay(); }});
+        });
+
+        function upsertRowInAllData(row, created){
+          const arr = (currentTable === 'RTXBehavior') ? window.allData.RTXBehavior
+                    : (currentTable === 'FunctionSkills') ? window.allData.FunctionSkills
+                    : window.allData.RatingLevels;
+          const idx = (arr||[]).findIndex(x => x.id === row.id);
+          if (idx >= 0) arr[idx] = row; else arr.unshift(row);
+          $('[data-count-for="RTXBehavior"]').text((window.allData.RTXBehavior || []).length);
+          $('[data-count-for="FunctionSkills"]').text((window.allData.FunctionSkills || []).length);
+          $('[data-count-for="RatingLevels"]').text((window.allData.RatingLevels || []).length);
+        }
+
+        function toggleRow(id, currentIsActive){
+          if (!currentTable) return;
+          const newState = !currentIsActive;
+          if (!confirm((newState ? 'Enable' : 'Disable') + ' this record?')) return;
+          showLoadingOverlay(newState ? 'Enabling...' : 'Disabling...');
+          $.post(apiBase + '/Toggle', { table: currentTable, id: id, isActive: newState, changedBy: 'jose' }, function(resp){
+            if (resp.success){ upsertRowInAllData(resp.data, false); loadGridFromCache(); showToast(newState ? 'Row enabled' : 'Row disabled', newState ? 'info' : 'warning'); }
+            else showToast('Toggle failed', 'danger');
+          }).fail(()=>showToast('Toggle error','danger')).always(()=>hideLoadingOverlay());
+        }
+
+        function showToast(message, type="success"){
+          const toastHtml = `<div class="toast align-items-center text-bg-${type} border-0 mb-2" role="alert" aria-live="assertive" aria-atomic="true"><div class="d-flex"><div class="toast-body">${escapeHtml(message)}</div><button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button></div></div>`;
+          const $toast = $(toastHtml).appendTo("#toastContainer"); new bootstrap.Toast($toast[0], { delay: 2500 }).show();
+        }
+
+        // init on DOM ready (restore last selected table if present)
+        $(function(){ initTableSelector(); buildLookupsFromAllData(); loadGridFromCache(); });
+
+        // expose handlers for inline onclick attributes used in table rows
+        window.editRow = editRow;
+        window.toggleRow = toggleRow;
+        window.openModalForNew = openModalForNew;
+      })();
+   </script>
+}

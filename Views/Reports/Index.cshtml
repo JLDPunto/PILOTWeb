@@ -1,0 +1,238 @@
+﻿@{
+   Layout = "_Layout";
+   ViewBag.Title = "Audit Log Report";
+}
+
+<div class="container-fluid">
+   <div class="sticky-filter mb-3" aria-label="Audit filters">
+      <div class="filter-row">
+         <div class="filter-group w-200">
+            <label class="filter-group-label mb-0" for="filterTable">Table</label>
+            <select id="filterTable" class="form-select" aria-controls="logsGrid">
+               <option value="">All</option>
+               <option>RTXBehavior</option>
+               <option>FunctionSkills</option>
+               <option>RatingLevels</option>
+            </select>
+         </div>
+
+         <div class="filter-group">
+            <label class="filter-group-label mb-0" for="filterActionType">Action</label>
+            <input id="filterActionType" class="form-control" placeholder="e.g. Update, Insert" />
+         </div>
+
+         <div class="filter-group">
+            <label class="filter-group-label mb-0" for="filterFrom">From</label>
+            <input type="date" id="filterFrom" class="form-control" />
+         </div>
+
+         <div class="filter-group">
+            <label class="filter-group-label mb-0" for="filterTo">To</label>
+            <input type="date" id="filterTo" class="form-control" />
+         </div>
+
+         <div class="filter-actions" role="group" aria-label="Log actions">
+            <input id="searchLogs" class="form-control search-input" placeholder="Live search logs..." aria-label="Search logs" />
+            <button id="btnReloadLogs" class="btn btn-primary btn-sm" type="button">Reload</button>
+            <button id="btnExportCsv" class="btn btn-outline-secondary btn-sm" type="button">Export CSV</button>
+         </div>
+      </div>
+   </div>
+
+   <div class="table-sticky-wrapper">
+      <table class="table table-bordered table-grid-lines table-hover-highlight" id="logsGrid" role="table" aria-label="Audit logs">
+         <thead>
+            <tr>
+               <th style="width:80px" scope="col">Id</th>
+               <th style="width:140px" scope="col">Date</th>
+               <th style="width:130px" scope="col">Table</th>
+               <th style="width:110px" scope="col">Action</th>
+               <th style="width:120px" scope="col">User</th>
+               <th scope="col">RecordId</th>
+               <th scope="col">Details</th>
+               <th style="width:110px" scope="col">View</th>
+            </tr>
+         </thead>
+         <tbody></tbody>
+      </table>
+   </div>
+</div>
+
+<div class="modal fade" id="logDetailsModal" tabindex="-1" aria-hidden="true">
+   <div class="modal-dialog modal-xl" role="document">
+      <div class="modal-content">
+         <div class="modal-header">
+            <h5 class="modal-title">Audit Details</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+         </div>
+         <div class="modal-body">
+            <pre id="logDetailsPre" style="white-space:pre-wrap;background:#f8fafc;padding:12px;border-radius:6px;"></pre>
+         </div>
+         <div class="modal-footer">
+            <button class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+         </div>
+      </div>
+   </div>
+</div>
+
+@section Scripts {
+   <script>
+      (function(){
+        const base = '/Reports';
+        let logsCache = [];
+
+        function showLoading(text) {
+          const $o = $('#loadingOverlay');
+          if (!$o.length) return;
+          $o.find('.loading-text').text(text || 'Loading...');
+          $o.removeClass('hidden');
+          document.body.style.overflow = 'hidden';
+        }
+        function hideLoading() {
+          const $o = $('#loadingOverlay');
+          if (!$o.length) return;
+          $o.addClass('hidden');
+          document.body.style.overflow = '';
+        }
+
+        function fetchLogs() {
+          const q = $('#searchLogs').val();
+          const table = $('#filterTable').val();
+          const actionType = $('#filterActionType').val();
+          const from = $('#filterFrom').val();
+          const to = $('#filterTo').val();
+
+          showLoading('Loading logs...');
+          return $.get(base + '/Logs', { q, table, actionType, from, to, top: 2000 })
+            .done(function(data) {
+              if (!Array.isArray(data)) {
+                showToast('Unexpected response from server', 'danger');
+                logsCache = [];
+                renderLogs([]);
+                return;
+              }
+              logsCache = data || [];
+              renderLogs(logsCache);
+            })
+            .fail(function() {
+              showToast('Failed to load logs', 'danger');
+              logsCache = [];
+              renderLogs([]);
+            })
+            .always(function() { hideLoading(); });
+        }
+
+        function renderLogs(items) {
+          const $tbody = $('#logsGrid tbody').empty();
+          if (!items || !items.length) {
+            $tbody.append('<tr><td colspan="8" class="text-center text-muted">No logs found</td></tr>');
+            return;
+          }
+
+          items.forEach(i => {
+            const detailsPreview = truncateDetail(i.details);
+            const tr = $(`
+              <tr data-id="${i.id}">
+                <td>${escapeHtml(i.id)}</td>
+                <td>${escapeHtml(i.changedDate)}</td>
+                <td>${escapeHtml(i.tableName)}</td>
+                <td>${escapeHtml(i.actionType)}</td>
+                <td>${escapeHtml(i.changedBy)}</td>
+                <td>${escapeHtml(i.recordId ?? '')}</td>
+                <td style="max-width:420px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">${escapeHtml(detailsPreview)}</td>
+                <td><button class="btn btn-icon btn-primary btn-sm btn-view" data-id="${i.id}" aria-label="View details"><i class="bi bi-eye"></i></button></td>
+              </tr>`);
+            $tbody.append(tr);
+          });
+        }
+
+        function truncateDetail(details) {
+          if (!details) return '';
+          if (typeof details === 'object') details = JSON.stringify(details);
+          if (details.length > 240) return details.slice(0,240) + '...';
+          return details;
+        }
+
+        function viewDetails(id) {
+          showLoading('Loading details...');
+          $.get(base + '/Get', { id })
+            .done(function(data) {
+              if (!data) { showToast('No detail found', 'warning'); return; }
+              let pretty = data.details;
+              try { pretty = typeof pretty === 'string' ? JSON.stringify(JSON.parse(pretty), null, 2) : JSON.stringify(pretty, null, 2); }
+              catch { try { pretty = JSON.stringify(pretty, null, 2); } catch { pretty = String(pretty); } }
+              $('#logDetailsPre').text(pretty);
+              var m = new bootstrap.Modal(document.getElementById('logDetailsModal'));
+              m.show();
+              $('#logDetailsPre').attr('tabindex', '-1').focus();
+            })
+            .fail(function() { showToast('Failed to load details', 'danger'); })
+            .always(function() { hideLoading(); });
+        }
+
+        function escapeHtml(text) {
+          if (text === null || text === undefined) return '';
+          return String(text).replace(/[&<>"'`=\/]/g, function(s) {
+            return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','/':'&#x2F;','`':'&#x60;','=':'&#x3D;'})[s];
+          });
+        }
+
+        function showToast(message, type='success') {
+          const toastHtml = `<div class="toast align-items-center text-bg-${type} border-0 mb-2" role="alert">
+            <div class="d-flex"><div class="toast-body">${escapeHtml(message)}</div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button></div></div>`;
+          const $t = $(toastHtml).appendTo('#toastContainer');
+          new bootstrap.Toast($t[0], { delay: 3500 }).show();
+        }
+
+        function exportCsv() {
+          const items = logsCache || [];
+          if (!items.length) { showToast('No logs to export', 'warning'); return; }
+          const headers = ['Id','ChangedDate','TableName','ActionType','ChangedBy','RecordId','Details'];
+          const rows = items.map(i => [
+            i.id, i.changedDate, csvEnc(i.tableName), csvEnc(i.actionType),
+            csvEnc(i.changedBy), csvEnc(i.recordId), csvEnc(typeof i.details === 'string' ? i.details : JSON.stringify(i.details))
+          ]);
+          const csv = [headers.join(',')].concat(rows.map(r => r.join(','))).join('\n');
+          const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'audit-logs.csv';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+        }
+
+        function csvEnc(v) {
+          if (v === null || v === undefined) return '""';
+          return '"' + String(v).replace(/"/g, '""') + '"';
+        }
+
+        $('#logsGrid').on('click', '.btn-view', function() {
+          const id = $(this).data('id');
+          viewDetails(id);
+        });
+
+        $('#btnReloadLogs').on('click', fetchLogs);
+        $('#btnExportCsv').on('click', exportCsv);
+        $('#searchLogs').on('input', function() {
+          const q = $(this).val().toLowerCase();
+          if (!q) { renderLogs(logsCache); return; }
+          renderLogs((logsCache || []).filter(l => JSON.stringify(l).toLowerCase().includes(q)));
+        });
+
+        // brief press animation for touch devices
+        $(document).on('touchstart', '.btn', function() {
+          $(this).addClass('anim-press');
+          const el = this;
+          setTimeout(() => $(el).removeClass('anim-press'), 180);
+        });
+
+        $(function() { fetchLogs(); });
+
+        window.viewDetails = viewDetails;
+      })();
+   </script>
+}
